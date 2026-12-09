@@ -1,0 +1,17 @@
+name: Prüfen
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck n8n/scripts/*.sh ki/scripts/*.sh
+      - name: docker compose config (n8n)
+        run: docker compose -f n8n/docker-compose.yml --env-file n8n/.env.example config --quiet
+      - name: docker compose config (lokale KI)
+        run: docker compose -f ki/docker-compose.yml --env-file ki/.env.example config --quiet

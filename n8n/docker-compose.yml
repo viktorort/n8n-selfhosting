@@ -1,0 +1,42 @@
+name: n8n
+
+services:
+  n8n:
+    # Fester Tag statt "latest", damit Updates bewusst und nachvollziehbar erfolgen.
+    # Aktualisieren über scripts/update.sh (Tag in .env: N8N_VERSION)
+    image: n8nio/n8n:${N8N_VERSION}
+    container_name: n8n
+    restart: always
+    ports:
+      # Nur localhost. Der Zugriff von außen läuft ausschließlich über nginx (443).
+      - "127.0.0.1:5678:5678"
+    environment:
+      - WEBHOOK_URL=${N8N_HOST_URL}
+      - N8N_EDITOR_BASE_URL=${N8N_HOST_URL}
+      - N8N_PROXY_HOPS=1
+      # Ohne diese beiden rechnet n8n in UTC: Zeitpläne feuern zur falschen Stunde
+      # und Datumsgrenzen wie "heute" verschieben sich.
+      - TZ=Europe/Berlin
+      - GENERIC_TIMEZONE=Europe/Berlin
+      # Ausführungsdaten werden nach sieben Tagen entfernt.
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=168
+      # Code-Nodes laufen isoliert im separaten Runner-Container.
+      # Der Broker hört auf 5679 und wird NICHT nach außen veröffentlicht.
+      - N8N_RUNNERS_MODE=external
+      - N8N_RUNNERS_BROKER_LISTEN_ADDRESS=0.0.0.0
+      - N8N_RUNNERS_AUTH_TOKEN=${N8N_RUNNERS_AUTH_TOKEN}
+    volumes:
+      - ./n8n_data:/home/node/.n8n
+
+  task-runners:
+    # Tag MUSS identisch zum n8n-Image sein.
+    image: n8nio/runners:${N8N_VERSION}
+    container_name: n8n-runners
+    restart: always
+    environment:
+      - TZ=Europe/Berlin
+      - N8N_RUNNERS_TASK_BROKER_URI=http://n8n:5679
+      - N8N_RUNNERS_AUTH_TOKEN=${N8N_RUNNERS_AUTH_TOKEN}
+    depends_on:
+      - n8n
